@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Bike, Check, CheckCircle2, Clock3, Gift, Heart, LockKeyhole, Mail, Pause, Play, Wallet, Zap } from 'lucide-react';
 import { answerError, surveyRewards, type SurveyDefinition, type SurveyQuestion, type SurveyReceipt, type SurveyVoucher } from '../../lib/survey';
 import PremiumVoucher from './PremiumVoucher';
+import SurveyCount from './SurveyCount';
 
 const sectionNames = ['Persetujuan', 'Tentang kamu', 'Perjalananmu', 'Cerita E-Bike', 'Cerita E-Motor', 'Aplikasi Re:Flow', 'Pandanganmu', 'Ide untuk Mataram'];
 
@@ -248,6 +249,7 @@ export default function SurveyClient() {
           </div>
         ) : null}
       </section>
+      <SurveyCount refreshKey={receipt?.id} />
       <footer className="survey-footer"><Link href="/">GRIDWIZ <span>Energy & Mobility</span></Link><p>Perjalanan lebih bersih. Kota lebih hidup.</p><Link href="/products/e-motor">Jelajahi E-Motor Re:Flow</Link></footer>
     </main>
   );

@@ -1,4 +1,6 @@
 .mobility-survey{--survey-ink:#132c3a;--survey-blue:#135bb6;--survey-mint:#c9f374;--survey-line:#dce5e8;background:#f6f8f7;color:var(--survey-ink);padding-top:var(--navbar-height,72px)}
+.survey-response-count{text-align:center;font-size:12px;line-height:1.8;color:#72877e;padding:0 20px 26px;margin:0}
+.survey-response-count strong{font-weight:600;color:#4c6b5d}
 .mobility-survey button,.mobility-survey input,.mobility-survey textarea{font:inherit}
 .mobility-survey button:focus-visible,.mobility-survey a:focus-visible,.mobility-survey input:focus-visible,.mobility-survey textarea:focus-visible,.mobility-survey summary:focus-visible{outline:3px solid #197bc4;outline-offset:4px}
 .mobility-survey h2:focus{outline:none}
