@@ -65,6 +65,7 @@ export default function Navbar() {
   }, []);
 
   const menuItems = [
+    { label: isId ? "Survei" : "Survey", href: "/survey" },
     { label: isId ? "Mitra" : "Partners", href: "/partners" },
     { label: isId ? "Acara" : "Events", href: "/events" },
     { label: isId ? "Berita" : "News", href: "/news" },

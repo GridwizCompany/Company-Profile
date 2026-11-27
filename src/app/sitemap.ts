@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Static routes
   const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${baseUrl}/survey`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
     {
       url: `${baseUrl}`,
       lastModified: new Date(),
