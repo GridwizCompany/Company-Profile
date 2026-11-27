@@ -1,0 +1,33 @@
+# Layer this over the server's existing compose.yaml; keep its ports/networks.
+# The survey proxy needs a Next.js runtime, including /api/survey and PDF routes.
+services:
+  company-profile-git:
+    build:
+      context: .
+      dockerfile: Dockerfile.survey
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://gridwizenm.com}
+    entrypoint: []
+    command: ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "80"]
+    env_file:
+      - .env.local
+    environment:
+      NODE_ENV: production
+      PORT: "80"
+      HOSTNAME: 0.0.0.0
+      SURVEY_API_BASE_URL: ${SURVEY_API_BASE_URL:-https://reflowapi.ptms3.com}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://gridwizenm.com}
+    # Limit these public DNS resolvers to the website container.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const http=require('http');const req=http.get('http://127.0.0.1:80/survey',r=>{r.resume();process.exit(r.statusCode===200?0:1)});req.on('error',()=>process.exit(1));req.setTimeout(5000,()=>{req.destroy();process.exit(1)})"
+      interval: 10s
+      timeout: 6s
+      start_period: 20s
+      retries: 12
