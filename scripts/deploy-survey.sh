@@ -88,7 +88,11 @@ if ! "${docker_cmd[@]}" exec "$container_id" node -e '
     if(path==="/api/survey"){
       const data=await r.json();
       if(!Array.isArray(data.sections))throw new Error("Definisi survei tidak valid");
-      console.log("API backend terhubung; pertanyaan survei tersedia.");
+      const phone=data.sections.flatMap(s=>s.questions).find(q=>q.id==="q4");
+      if(data.version!==3 || data.phoneVerification!=="SMS_OTP_V1" || phone?.required!==true){
+        throw new Error("Backend survei belum v3 dengan nomor HP wajib dan OTP. Deploy backend terbaru sebelum memakai formulir ini.");
+      }
+      console.log("API backend v3 terhubung; nomor HP wajib dan verifikasi OTP aktif.");
     }
   }
 })().catch(e=>{console.error(e.message);process.exit(1)});

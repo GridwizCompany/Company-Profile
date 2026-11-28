@@ -49,7 +49,7 @@ export default function SurveyPhoneVerification({ submissionKey, initialPhone, o
     <LockKeyhole size={32} aria-hidden="true" />
     <p className="survey-eyebrow">VERIFIKASI NOMOR HP</p>
     <h2 id="survey-form-title" tabIndex={-1}>Satu nomor. Satu suara.</h2>
-    <p className="survey-form-intro">Verifikasi nomor HP aktif sebelum mulai mengisi survei. Tidak perlu login atau membuat akun pelanggan.</p>
+    <p className="survey-form-intro">Nomor HP aktif wajib diverifikasi melalui OTP sebelum mengisi survei dan menjadi syarat mendapatkan hadiah. Tidak perlu login atau membuat akun pelanggan.</p>
     <form onSubmit={event => { event.preventDefault(); void request(challenge ? 'verify' : 'send'); }}>
       <div className="survey-question"><label htmlFor="survey-otp-phone">Nomor HP <span className="survey-required">*</span></label>
         <input id="survey-otp-phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={30} placeholder="0812 3456 7890" value={challenge ? `+${challenge.phone}` : phone} readOnly={!!challenge} disabled={busy} onChange={event => setPhone(event.target.value)} />
