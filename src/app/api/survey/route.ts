@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     const result = await response.json().catch(() => null);
     if (!response.ok) {
       const message = response.status < 500 ? result?.message : 'Jawaban belum berhasil dikirim. Silakan coba kembali.';
-      return NextResponse.json({ message, ...(result?.code === 'SURVEY_CLOSED' ? { code: 'SURVEY_CLOSED' } : {}) }, { status: response.status, headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ message, ...(['SURVEY_CLOSED', 'SURVEY_OTP_REQUIRED', 'SURVEY_RESET', 'SURVEY_VERSION_CHANGED'].includes(result?.code) ? { code: result.code } : {}) }, { status: response.status, headers: { 'Cache-Control': 'no-store' } });
     }
     return NextResponse.json(result, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch {

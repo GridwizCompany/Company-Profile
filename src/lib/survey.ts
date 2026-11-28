@@ -5,6 +5,7 @@ export type SurveyQuestion = {
   type: 'single' | 'scale' | 'tel' | 'textarea';
   required: boolean;
   options: string[];
+  scaleLabels?: { min: string; max: string };
 };
 
 export type SurveyDefinition = {
@@ -29,7 +30,7 @@ export type SurveyVoucher = {
   durationMinutes: number | null; allowedModelName: string | null;
   createdAt: string; status: 'UNUSED' | 'REDEEMED' | 'CANCELLED'; redeemedAt: string | null;
   qrDataUrl: string; terms: string[];
-  emailStatus: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED'; emailSentAt: string | null;
+  emailStatus: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED'; emailSentAt: string | null;
   emailRetrying: boolean;
 };
 
