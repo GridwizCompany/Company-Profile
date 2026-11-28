@@ -95,6 +95,15 @@ if ! "${docker_cmd[@]}" exec "$container_id" node -e '
       console.log("API backend v3 terhubung; nomor HP wajib dan verifikasi OTP aktif.");
     }
   }
+  // Intentionally invalid input: verify routes without sending a real SMS.
+  for(const action of ["send","verify"]){
+    const r=await fetch("http://127.0.0.1:80/api/survey/otp/"+action,{
+      method:"POST",headers:{"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(30000)
+    });
+    const body=await r.json().catch(()=>null);
+    if(r.status!==400 || !body?.message)throw new Error("Rute OTP "+action+" belum siap (HTTP "+r.status+"). Periksa build website, proxy, dan backend.");
+    console.log("Rute OTP "+action+" -> JSON valid; tidak mengirim SMS uji.");
+  }
 })().catch(e=>{console.error(e.message);process.exit(1)});
 '; then
   printf '\nContainer website sudah diperbarui, tetapi pemeriksaan survei/API gagal.\nPeriksa koneksi DNS container serta backend reflowapi.ptms3.com.\n' >&2

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readSurveyOtpResponse, validSurveyOtpSuccess, surveyOtpUnavailableMessage } from '../../../../../lib/survey-otp-response';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,10 +20,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const forwarded = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip');
     if (forwarded) headers['X-Forwarded-For'] = forwarded;
     const response = await fetch(`${base}/surveys/emobility/otp/${action}`, { method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(25000) });
-    const result = await response.json().catch(() => null);
-    const message = response.status < 500 ? result?.message : 'Layanan SMS belum tersedia. Silakan coba lagi atau hubungi admin.';
+    const result = await readSurveyOtpResponse(response);
+    if (response.ok && !validSurveyOtpSuccess(result, action as 'send' | 'verify')) {
+      return NextResponse.json({ message: surveyOtpUnavailableMessage }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const message = response.status < 500 ? result.message || surveyOtpUnavailableMessage : 'Layanan SMS belum tersedia. Silakan coba lagi atau hubungi admin.';
     return NextResponse.json(response.ok ? result : { message, ...(result?.code === 'SURVEY_CLOSED' ? { code: result.code } : {}) }, { status: response.status, headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ message: 'Koneksi terputus. Tunggu sebentar lalu coba lagi.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ message: surveyOtpUnavailableMessage }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }

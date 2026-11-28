@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LockKeyhole } from 'lucide-react';
+import { readSurveyOtpResponse, validSurveyOtpSuccess, surveyOtpUnavailableMessage } from '../../lib/survey-otp-response';
 
 export type PhoneVerification = { phone: string; verificationId: string; verificationToken: string; expiresAt: string };
 
@@ -28,19 +29,23 @@ export default function SurveyPhoneVerification({ submissionKey, initialPhone, o
     if (lock.current) return;
     if (action === 'verify' && !/^\d{6}$/.test(code)) { setError('Masukkan 6 digit kode OTP dari SMS.'); return; }
     lock.current = true; setBusy(true); setError(''); setNotice('');
+    // A proxy timeout can hide an already-sent SMS. Keep the resend delay even then.
+    if (action === 'send') setCooldownUntil(Date.now() + 60000);
     try {
       const response = await fetch(`/api/survey/otp/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: challenge?.phone || phone, submissionKey, ...(action === 'verify' ? { challengeId: challenge?.challengeId, code } : {}) }), signal: AbortSignal.timeout(30000) });
-      const result = await response.json();
+      const result = await readSurveyOtpResponse(response);
       if (result.code === 'SURVEY_CLOSED') onClosed();
       if (!response.ok) {
         if (action === 'send') setCooldownUntil(Date.now() + 60000);
-        throw new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Verifikasi belum berhasil.');
+        const message = Array.isArray(result.message) ? result.message.filter(value => typeof value === 'string').join(' ') : typeof result.message === 'string' ? result.message : '';
+        throw new Error(message || 'Verifikasi belum berhasil. Silakan coba lagi.');
       }
+      if (!validSurveyOtpSuccess(result, action)) throw new Error(surveyOtpUnavailableMessage);
       if (action === 'send') {
-        setChallenge(result); setCode(''); setCooldownUntil(Date.now() + 60000);
+        setChallenge(result as { challengeId: string; phone: string; expiresAt: string }); setCode(''); setCooldownUntil(Date.now() + 60000);
         setNotice(`Kode dikirim melalui SMS ke +${result.phone}. Berlaku 5 menit. Periksa SMS masuk.`);
-      } else onVerified(result);
+      } else onVerified(result as PhoneVerification);
     } catch (err) { setError(err instanceof Error && err.name !== 'TimeoutError' ? err.message : 'Koneksi terputus. Tunggu sebentar lalu coba lagi.'); }
     finally { lock.current = false; setBusy(false); }
   }
