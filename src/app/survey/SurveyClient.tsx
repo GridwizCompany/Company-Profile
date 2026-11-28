@@ -12,6 +12,7 @@ const sectionNames = ['Persetujuan', 'Tentang kamu', 'Perjalananmu', 'Cerita E-B
 
 export default function SurveyClient() {
   const [definition, setDefinition] = useState<SurveyDefinition | null>(null);
+  const [surveyOpen, setSurveyOpen] = useState<boolean | null>(null);
   const [definitionError, setDefinitionError] = useState('');
   const [definitionLoading, setDefinitionLoading] = useState(true);
   const [reward, setReward] = useState('');
@@ -43,12 +44,28 @@ export default function SurveyClient() {
       if (!Array.isArray(result.sections) || !Array.isArray(result.rewards)) throw new Error('Survei belum tersedia.');
       if (result.rewardDelivery !== 'AUTOMATIC_V1') throw new Error('Survei sedang diperbarui. Silakan kembali sebentar lagi.');
       setDefinition(result);
+      setSurveyOpen(result.isOpen !== false);
     } catch (error) {
       setDefinitionError(error instanceof Error ? error.message : 'Survei belum tersedia.');
     } finally { setDefinitionLoading(false); }
   }, []);
 
   useEffect(() => { void loadDefinition(); }, [loadDefinition]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const checkStatus = async () => {
+      try {
+        const response = await fetch('/api/survey/status', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) return;
+        const status = await response.json();
+        if (!controller.signal.aborted && typeof status.isOpen === 'boolean') setSurveyOpen(status.isOpen);
+      } catch { /* Submission is also enforced by the backend if polling is unavailable. */ }
+    };
+    void checkStatus();
+    const timer = setInterval(() => { if (!document.hidden) void checkStatus(); }, 30000);
+    window.addEventListener('focus', checkStatus);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', checkStatus); };
+  }, []);
   const fetchVoucher = useCallback(async (token: string) => {
     const response = await fetch(`/api/survey/voucher/${encodeURIComponent(token)}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
     const voucher = await response.json();
@@ -87,6 +104,7 @@ export default function SurveyClient() {
   };
 
   const start = () => {
+    if (surveyOpen === false) return;
     if (!reward) { setErrors({ reward: 'Pilih salah satu pilihan di atas untuk melanjutkan.' }); return; }
     if (!definition) return;
     if (definition.rewards.find(option => option.value === reward)?.available === false) { setErrors({ reward: 'Pilihan ini belum tersedia. Silakan pilih apresiasi lain.' }); return; }
@@ -127,7 +145,7 @@ export default function SurveyClient() {
   };
 
   const submit = async () => {
-    if (!definition || busy.current) return;
+    if (!definition || busy.current || surveyOpen === false) return;
     for (let index = 0; index < definition.sections.length; index++) {
       if (!validateSection(index)) { setStep(index); return; }
     }
@@ -140,6 +158,7 @@ export default function SurveyClient() {
         signal: AbortSignal.timeout(25000),
       });
       const result = await response.json();
+      if (result.code === 'SURVEY_CLOSED') setSurveyOpen(false);
       if (!response.ok) throw new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Pengiriman belum berhasil. Silakan coba lagi.');
       setReceipt(result);
       if (result.voucher?.token) {
@@ -195,6 +214,14 @@ export default function SurveyClient() {
             {receipt.voucher ? <PremiumVoucher voucher={receipt.voucher} refresh={refreshVoucher} /> : <div className="survey-receipt"><span>Pilihanmu</span><strong>{surveyRewards.find(option => option.value === receipt.reward)?.label}</strong><p>{receipt.reward === 'NONE' ? 'Terima kasih telah berkontribusi tanpa memilih hadiah.' : 'Pilihan hadiah tercatat. Voucher untuk jawaban ini belum diterbitkan.'}</p><small>Referensi jawaban: {receipt.id}</small></div>}
             <Link href="/products/e-bike" className="survey-primary">Kenali Re:Flow lebih dekat</Link>
           </div>
+        ) : surveyOpen === false ? (
+          <div className="survey-result" role="status">
+            <LockKeyhole size={48} />
+            <h2 id="survey-form-title" tabIndex={-1} ref={heading}>Pengisian survei sudah ditutup</h2>
+            <p>Terima kasih atas antusiasme dan partisipasimu. Saat ini kami tidak menerima jawaban baru.</p>
+            <p>Voucher yang sudah diterbitkan tetap bisa dibuka melalui tautan di email.</p>
+            <Link href="/" className="survey-primary">Kembali ke beranda</Link>
+          </div>
         ) : declined ? (
           <div className="survey-result"><Heart size={50} /><h2 id="survey-form-title" ref={heading} tabIndex={-1}>Terima kasih sudah mampir.</h2><p>Partisipasi sepenuhnya pilihanmu. Survei selesai dan jawabanmu tidak dikirim atau disimpan.</p><Link href="/" className="survey-primary">Kembali ke beranda</Link></div>
         ) : step < 0 ? (
@@ -214,7 +241,7 @@ export default function SurveyClient() {
               ))}
             </fieldset>
             {errors.reward && <p id="reward-error" className="survey-error" role="alert">{errors.reward}</p>}
-            <div className="survey-start-row"><p><LockKeyhole size={18} /> Tanpa login untuk mengisi. Voucher, QR, dan PDF langsung tersedia setelah survei dikirim, dengan salinan otomatis ke email. Satu email, satu hadiah.</p><button type="button" className="survey-primary" onClick={start} disabled={!definition || definitionLoading}>{definitionLoading ? 'Menyiapkan survei…' : 'Mulai survei'}</button></div>
+            <div className="survey-start-row"><p><LockKeyhole size={18} /> Tanpa login untuk mengisi. Voucher, QR, dan PDF langsung tersedia setelah survei dikirim, dengan salinan otomatis ke email. Satu email dan nomor HP, satu kali pengisian.</p><button type="button" className="survey-primary" onClick={start} disabled={!definition || definitionLoading}>{definitionLoading ? 'Menyiapkan survei…' : 'Mulai survei'}</button></div>
             {definitionError && <div className="survey-error-box" role="alert">{definitionError} <button type="button" onClick={() => void loadDefinition()}>Coba lagi</button></div>}
             <div className="survey-expect"><div><Bike size={22} /><h3>Semua pengalaman berarti</h3><p>Sudah pernah mencoba atau baru penasaran? Kami ingin mendengar keduanya.</p></div><div><Mail size={22} /><h3>Jawabanmu punya tempat</h3><p>Email digunakan untuk pencatatan responden dan komunikasi terkait survei serta hadiah.</p></div><div><Zap size={22} /><h3>Lebih baik, bersama</h3><p>Masukanmu menjadi bahan penelitian dan pengembangan layanan di Mataram.</p></div></div>
           </>
@@ -232,10 +259,10 @@ export default function SurveyClient() {
               <div className="survey-form-mobile-progress">Bagian {step + 1} dari 9 <span>{isReview ? 'Periksa & kirim' : sectionNames[step]}</span></div>
               <h2 id="survey-form-title" ref={heading} tabIndex={-1}>{isReview ? 'Sudah siap dibagikan?' : sectionNames[step]}</h2>
               <p className="survey-form-intro">{isReview ? 'Periksa kembali email, pilihan apresiasi, dan jawabanmu sebelum mengirim.' : section?.description}</p>
-              {step === 0 && <div className="survey-consent-info"><p>{definition.introduction}</p><p><strong>Tentang data pribadi:</strong> email wajib disimpan sebagai identitas responden dan untuk komunikasi survei/hadiah. Nomor HP opsional. Data survei terpisah dari akun pelanggan. Identitas tidak dipublikasikan; hasil penelitian dianalisis secara agregat.</p></div>}
+              {step === 0 && <div className="survey-consent-info"><p>{definition.introduction}</p><p><strong>Tentang data pribadi:</strong> email wajib disimpan sebagai identitas responden dan untuk komunikasi survei/hadiah. Nomor HP wajib untuk memastikan satu kali pengisian per email dan nomor. Data survei terpisah dari akun pelanggan. Identitas tidak dipublikasikan; hasil penelitian dianalisis secara agregat.</p></div>}
               <form onSubmit={event => { event.preventDefault(); if (isReview) void submit(); else next(); }} noValidate>
                 <div className="survey-honeypot" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label></div>
-                {step === 1 && <div className="survey-question"><label htmlFor="survey-email">Alamat email <span className="survey-required">*</span></label><p className="survey-field-hint">Satu email untuk satu responden. Pastikan alamatnya aktif dan benar.</p><input id="survey-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setErrors(previous => ({ ...previous, email: '' })); }} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'survey-email-error' : undefined} placeholder="nama@email.com" />{errors.email && <p className="survey-error" id="survey-email-error" role="alert">{errors.email}</p>}</div>}
+                {step === 1 && <div className="survey-question"><label htmlFor="survey-email">Alamat email <span className="survey-required">*</span></label><p className="survey-field-hint">Satu email dan nomor HP hanya boleh mengisi satu kali. Pastikan keduanya aktif dan benar.</p><input id="survey-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setErrors(previous => ({ ...previous, email: '' })); }} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'survey-email-error' : undefined} placeholder="nama@email.com" />{errors.email && <p className="survey-error" id="survey-email-error" role="alert">{errors.email}</p>}</div>}
                 {section?.questions.map(question => <QuestionField key={question.id} question={question} value={answers[question.id] ?? ''} error={errors[question.id]} onChange={value => setAnswer(question.id, value)} />)}
                 {isReview && <>
                   <div className="survey-review-contact"><div><span>Email responden</span><strong>{email}</strong><button type="button" onClick={() => setStep(1)}>Ubah email</button></div><div><span>Pilihan apresiasi</span><strong>{selectedReward?.label}</strong><button type="button" onClick={() => setStep(-1)}>Ubah pilihan</button></div></div>
